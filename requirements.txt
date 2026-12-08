@@ -8,3 +8,5 @@ python-dotenv>=1.0
 psycopg[binary]
 gunicorn
 groq
+gevent
+gevent-websocket
