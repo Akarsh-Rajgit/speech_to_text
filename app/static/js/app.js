@@ -34,6 +34,23 @@ const el = {
 
 const socket = io();
 
+let sentChunks = 0;
+let stopTimer = null;
+let statusTimer = null;
+
+function transportName() {
+  const engine = socket.io.engine;
+  return engine && engine.transport ? engine.transport.name : "none";
+}
+
+socket.onAny((event) => {
+  console.log("server event:", event);
+});
+
+socket.on("connect_error", (error) => {
+  setStatus(`Connection error: ${error.message}`, true);
+});
+
 function setStatus(message, isError = false) {
   el.status.textContent = message;
   el.status.classList.toggle("error", isError);
@@ -244,7 +261,11 @@ async function startRecording() {
   await context.audioWorklet.addModule("/static/js/pcm-worklet.js");
   const source = context.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(context, "pcm-processor");
-  node.port.onmessage = (event) => socket.emit("audio", event.data);
+  sentChunks = 0;
+  node.port.onmessage = (event) => {
+    sentChunks += 1;
+    socket.emit("audio", event.data);
+  };
   source.connect(node);
   node.connect(context.destination);
 
@@ -262,6 +283,10 @@ async function startRecording() {
   el.liveTitle.disabled = true;
   el.liveLanguage.disabled = true;
   setStatus("Recording");
+  clearInterval(statusTimer);
+  statusTimer = setInterval(() => {
+    setStatus(`Recording: ${(sentChunks * 0.2).toFixed(1)} s sent over ${transportName()}`);
+  }, 1000);
 }
 
 function stopRecording() {
@@ -277,7 +302,16 @@ function stopRecording() {
   state.audio = null;
   state.recording = false;
 
+  clearInterval(statusTimer);
   socket.emit("stop");
+  clearTimeout(stopTimer);
+  stopTimer = setTimeout(() => {
+    resetControls();
+    setStatus(
+      `No reply from the server after 40 s (sent ${(sentChunks * 0.2).toFixed(1)} s over ${transportName()}, connected: ${socket.connected})`,
+      true
+    );
+  }, 40000);
 
   el.recordBtn.disabled = true;
   el.recordBtn.classList.remove("recording");
@@ -314,6 +348,7 @@ socket.on("transcript", (data) => {
 });
 
 socket.on("final", async (data) => {
+  clearTimeout(stopTimer);
   resetControls();
   if (data.record) {
     renderTranscript(data.record.content, "");
@@ -328,6 +363,7 @@ socket.on("final", async (data) => {
 });
 
 socket.on("failure", (data) => {
+  clearTimeout(stopTimer);
   setStatus(data.message, true);
   if (!state.recording) {
     resetControls();
