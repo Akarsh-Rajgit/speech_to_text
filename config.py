@@ -8,9 +8,17 @@ class Config:
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")
-    WHISPER_DEVICE = os.environ.get("WHISPER_DEVICE", "cpu")
-    WHISPER_COMPUTE_TYPE = os.environ.get("WHISPER_COMPUTE_TYPE", "int8")
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+        "connect_args": {
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 5,
+        },
+    }
+    
     WHISPER_PROMPT = os.environ.get(
         "WHISPER_PROMPT",
         "नमस्ते, hello. यह Hindi और English mixed बातचीत है, जैसे meeting, project और deadline।",
