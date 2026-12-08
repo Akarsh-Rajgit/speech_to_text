@@ -12,7 +12,13 @@ from .extensions import db, socketio
 from .models import Transcription
 from .transcriber import SAMPLE_RATE, transcriber
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("vaani")
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
+logger.setLevel(logging.INFO)
+logger.propagate = False
 
 sessions = {}
 
@@ -38,6 +44,7 @@ class LiveSession:
         self.languages = Counter()
         self.total_samples = 0
         self.last_run_samples = 0
+        self.audio_logged = False
 
     def append(self, samples):
         with self.data_lock:
@@ -83,7 +90,9 @@ def run_partial(sid):
         audio = session.snapshot()
         if audio.size < SAMPLE_RATE // 2:
             return
+        logger.info("Transcribing %.1f s of audio", audio.size / SAMPLE_RATE)
         text, language = transcriber.transcribe(audio, session.language)
+        logger.info("Transcription returned %d characters", len(text))
         if audio.size >= session.max_samples:
             session.commit(text, language, audio.size)
             partial = ""
@@ -103,8 +112,14 @@ def run_partial(sid):
         session.work_lock.release()
 
 
+@socketio.on("connect")
+def on_connect():
+    logger.info("Client connected: %s", request.sid)
+
+
 @socketio.on("disconnect")
 def on_disconnect():
+    logger.info("Client disconnected: %s", request.sid)
     sessions.pop(request.sid, None)
 
 
@@ -119,6 +134,7 @@ def on_start(data=None):
         interval_samples=int(config["PARTIAL_INTERVAL_SECONDS"] * SAMPLE_RATE),
         max_samples=int(config["MAX_SEGMENT_SECONDS"] * SAMPLE_RATE),
     )
+    logger.info("Recording started: %s", request.sid)
     emit("started")
 
 
@@ -130,6 +146,9 @@ def on_audio(payload):
     usable = len(payload) - (len(payload) % 2)
     if usable == 0:
         return
+    if not session.audio_logged:
+        session.audio_logged = True
+        logger.info("First audio chunk received: %d bytes", len(payload))
     pcm = np.frombuffer(payload, dtype=np.int16, count=usable // 2)
     session.append(pcm.astype(np.float32) / 32768.0)
     if session.due():
@@ -144,6 +163,7 @@ def on_stop(data=None):
         emit("failure", {"message": "No active recording"})
         return
 
+    logger.info("Recording stopped after %.1f s of audio", session.total_samples / SAMPLE_RATE)
     failure = None
     with session.work_lock:
         audio = session.snapshot()
@@ -156,6 +176,7 @@ def on_stop(data=None):
                 failure = describe_failure(error)
 
     content = session.committed_text()
+    logger.info("Final text length: %d characters", len(content))
     if not content:
         if failure:
             emit("failure", {"message": failure})
