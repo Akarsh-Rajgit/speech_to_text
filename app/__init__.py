@@ -12,7 +12,7 @@ def create_app(config_class=Config):
     app.config.from_object(config_class)
 
     db.init_app(app)
-    socketio.init_app(app, async_mode="gevent", cors_allowed_origins="*")
+    socketio.init_app(app, async_mode="threading", cors_allowed_origins="*")
 
     from .api import api_bp
     from .transcriber import transcriber
