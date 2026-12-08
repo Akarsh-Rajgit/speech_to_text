@@ -1,3 +1,4 @@
+import logging
 import threading
 from collections import Counter
 from datetime import datetime, timezone
@@ -5,12 +6,23 @@ from datetime import datetime, timezone
 import numpy as np
 from flask import current_app, request
 from flask_socketio import emit
+from groq import APIConnectionError, RateLimitError
 
 from .extensions import db, socketio
 from .models import Transcription
 from .transcriber import SAMPLE_RATE, transcriber
 
+logger = logging.getLogger(__name__)
+
 sessions = {}
+
+
+def describe_failure(error):
+    if isinstance(error, RateLimitError):
+        return "Transcription limit reached. Please wait a minute and try again."
+    if isinstance(error, APIConnectionError):
+        return "Could not reach the transcription service. Please try again."
+    return "Transcription failed on the server"
 
 
 class LiveSession:
@@ -82,8 +94,11 @@ def run_partial(sid):
             {"committed": session.committed_text(), "partial": partial},
             to=sid,
         )
-    except Exception:
-        socketio.emit("failure", {"message": "Transcription failed on the server"}, to=sid)
+    except Exception as error:
+        logger.exception("Live transcription request failed")
+        if isinstance(error, RateLimitError):
+            session.last_run_samples = session.total_samples + 3 * session.interval_samples
+        socketio.emit("failure", {"message": describe_failure(error)}, to=sid)
     finally:
         session.work_lock.release()
 
@@ -129,19 +144,23 @@ def on_stop(data=None):
         emit("failure", {"message": "No active recording"})
         return
 
+    failure = None
     with session.work_lock:
         audio = session.snapshot()
         if audio.size >= SAMPLE_RATE // 4:
             try:
                 text, language = transcriber.transcribe(audio, session.language)
                 session.commit(text, language, audio.size)
-            except Exception:
-                emit("failure", {"message": "Transcription failed on the server"})
-                return
+            except Exception as error:
+                logger.exception("Final transcription failed")
+                failure = describe_failure(error)
 
     content = session.committed_text()
     if not content:
-        emit("final", {"record": None})
+        if failure:
+            emit("failure", {"message": failure})
+        else:
+            emit("final", {"record": None})
         return
 
     title = session.title or "Recording " + datetime.now(timezone.utc).strftime(
