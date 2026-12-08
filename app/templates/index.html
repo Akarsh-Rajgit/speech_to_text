@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vaani · Speech to text</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <h1>Vaani <span lang="hi">वाणी</span></h1>
+    <p>Speak in Hindi, English or both. Your words appear as you say them.</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel live" aria-labelledby="live-title">
+      <h2 id="live-title">Live transcription</h2>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Title</span>
+          <input id="live-title-input" type="text" maxlength="200" placeholder="Untitled recording">
+        </label>
+        <label class="field">
+          <span>Language</span>
+          <select id="live-language">
+            <option value="auto">Auto-detect</option>
+            <option value="hi">Hindi (Hinglish)</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="transcript" id="live-transcript" lang="hi" aria-live="polite">
+        <span class="placeholder">Press Start recording and begin speaking.</span>
+      </div>
+
+      <div class="controls">
+        <button id="record-btn" class="btn primary" type="button">Start recording</button>
+        <span id="status" class="status" role="status">Connecting…</span>
+      </div>
+    </section>
+
+    <section class="panel history" aria-labelledby="history-title">
+      <div class="history-head">
+        <h2 id="history-title">History</h2>
+        <button id="new-btn" class="btn" type="button">Add transcription</button>
+      </div>
+
+      <input id="search" class="search" type="search" placeholder="Search titles and text" aria-label="Search transcriptions">
+
+      <ul id="list" class="list"></ul>
+
+      <nav class="pager" aria-label="Pagination">
+        <button id="prev-btn" class="btn small" type="button">Previous</button>
+        <span id="page-info"></span>
+        <button id="next-btn" class="btn small" type="button">Next</button>
+      </nav>
+    </section>
+  </main>
+
+  <dialog id="editor">
+    <form id="editor-form" class="editor">
+      <h3 id="editor-title">Edit transcription</h3>
+      <label class="field">
+        <span>Title</span>
+        <input id="edit-title" type="text" maxlength="200" required>
+      </label>
+      <label class="field">
+        <span>Language code</span>
+        <input id="edit-language" type="text" maxlength="16" placeholder="hi, en…">
+      </label>
+      <label class="field">
+        <span>Text</span>
+        <textarea id="edit-content" rows="8" lang="hi"></textarea>
+      </label>
+      <p id="editor-error" class="error" role="alert"></p>
+      <div class="editor-actions">
+        <button id="editor-cancel" class="btn" type="button">Cancel</button>
+        <button class="btn primary" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
