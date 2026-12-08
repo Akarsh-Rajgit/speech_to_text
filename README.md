@@ -15,8 +15,8 @@ Vaani is a web application that transcribes speech in real time. You speak into 
 > | Stage | Observed time on the free instance |
 > |---|---|
 > | Booting the site in the browser (cold start) | about 50 to 60 seconds |
-> | Starting a recording for speech | about 2 to 3 minutes |
-> | Receiving the transcribed output | more than 15 to 20 minutes |
+> | Starting a recording for speech | about 1 minute |
+> | Receiving the transcribed output | more than 1 to 2 minutes |
 >
 > Because only a fraction of the free CPU is available to the service, the connection between the browser and the server may also **drop and reconnect** during use. The recording button can stay on "Saving…" for a long time when this happens.
 >
